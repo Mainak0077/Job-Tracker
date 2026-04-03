@@ -1,0 +1,960 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>JobTrack — Job Application Tracker</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body { font-family: 'DM Sans', sans-serif; overflow: hidden; }
+  ::-webkit-scrollbar { width: 5px; }
+  ::-webkit-scrollbar-thumb { border-radius: 99px; }
+
+  /* ── Layout ── */
+  #app { display: flex; height: 100vh; overflow: hidden; }
+  #sidebar { width: 220px; display: flex; flex-direction: column; flex-shrink: 0; padding: 20px 12px; gap: 4px; transition: width 0.2s ease; }
+  #sidebar.hidden { width: 0; padding: 0; overflow: hidden; }
+  #main { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+  #topbar { height: 56px; display: flex; align-items: center; padding: 0 20px; gap: 12px; flex-shrink: 0; }
+  #content { flex: 1; overflow: auto; padding: 24px; }
+  .page { display: none; max-width: 960px; }
+  .page.active { display: block; }
+
+  /* ── Sidebar logo ── */
+  .logo { padding: 4px 8px 20px; display: flex; align-items: center; gap: 10px; }
+  .logo-icon { width: 28px; height: 28px; border-radius: 8px; background: #3b82f6; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+  .logo-text { font-weight: 700; font-size: 14px; letter-spacing: -0.3px; }
+
+  /* ── Nav buttons ── */
+  .nav-btn { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-radius: 8px; border: none; font-size: 13px; cursor: pointer; transition: all 0.12s ease; text-align: left; width: 100%; background: transparent; font-family: 'DM Sans', sans-serif; }
+
+  /* ── Top bar smart input ── */
+  #smart-wrap { flex: 1; max-width: 480px; display: flex; align-items: center; border-radius: 8px; overflow: hidden; border-width: 1px; border-style: solid; }
+  #smart-input { flex: 1; background: none; border: none; outline: none; padding: 8px 12px; font-size: 13px; font-family: 'DM Sans', sans-serif; }
+  #smart-add-btn { padding: 0 14px; height: 36px; background: #3b82f6; border: none; cursor: pointer; color: #fff; font-size: 12px; font-weight: 500; flex-shrink: 0; display: none; font-family: 'DM Sans', sans-serif; }
+  .topbar-spacer { flex: 1; }
+  .btn-primary { display: flex; align-items: center; gap: 6px; padding: 7px 14px; background: #3b82f6; color: #fff; border: none; border-radius: 8px; font-size: 13px; font-weight: 500; cursor: pointer; font-family: 'DM Sans', sans-serif; }
+  .btn-outline { display: flex; align-items: center; gap: 6px; padding: 7px 12px; background: none; border-width: 1px; border-style: solid; border-radius: 8px; font-size: 13px; cursor: pointer; font-family: 'DM Sans', sans-serif; }
+
+  /* ── Stat grid ── */
+  .stat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 20px; }
+  .stat-card { border-radius: 12px; padding: 18px 20px; border-width: 1px; border-style: solid; }
+  .stat-label { font-size: 11px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.8px; margin-bottom: 8px; }
+  .stat-value { font-size: 28px; font-weight: 700; letter-spacing: -1px; }
+
+  /* ── Cards grid ── */
+  .cards-grid { display: grid; gap: 10px; }
+  .cards-grid.card-mode { grid-template-columns: repeat(auto-fill, minmax(400px, 1fr)); }
+  .cards-grid.list-mode { grid-template-columns: 1fr; }
+
+  /* ── App card ── */
+  .app-card { border-radius: 12px; padding: 16px 20px; border-width: 1px; border-style: solid; transition: all 0.15s ease; cursor: default; }
+  .app-card.compact { padding: 12px 16px; }
+  .card-row1 { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
+  .card-company { font-weight: 700; font-size: 15px; letter-spacing: -0.2px; }
+  .card-row1-right { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+  .card-days { font-size: 12px; font-weight: 600; }
+  .card-role { font-size: 13px; margin-bottom: 10px; }
+  .card-notes { font-size: 12px; margin-bottom: 6px; font-style: italic; opacity: 0.7; }
+  .card-link { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; color: #3b82f6; margin-bottom: 10px; text-decoration: none; }
+  .card-row3 { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .card-platform { font-size: 10px; padding: 2px 8px; border-radius: 20px; font-weight: 500; flex-shrink: 0; }
+  .card-alert { font-size: 10px; padding: 2px 8px; border-radius: 20px; font-weight: 500; flex-shrink: 0; }
+  .card-spacer { flex: 1; }
+  .status-pill { padding: 3px 10px; border-radius: 20px; font-size: 11px; font-weight: 500; cursor: pointer; transition: all 0.15s ease; flex-shrink: 0; border-width: 1px; border-style: solid; font-family: 'DM Sans', sans-serif; }
+  .trash-btn { background: none; border: none; cursor: pointer; padding: 2px; display: flex; align-items: center; transition: color 0.15s; }
+
+  /* ── Filter bar ── */
+  .filter-bar { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 16px; }
+  .search-wrap { display: flex; align-items: center; gap: 8px; border-radius: 8px; padding: 6px 12px; flex: 1; min-width: 180px; border-width: 1px; border-style: solid; }
+  .search-input { background: none; border: none; outline: none; font-size: 13px; flex: 1; font-family: 'DM Sans', sans-serif; }
+  .filter-select { padding: 6px 12px; border-radius: 8px; font-size: 13px; cursor: pointer; border-width: 1px; border-style: solid; font-family: 'DM Sans', sans-serif; }
+
+  /* ── Section card ── */
+  .section-card { border-radius: 12px; padding: 18px 20px; border-width: 1px; border-style: solid; }
+  .section-title { font-size: 13px; font-weight: 600; margin-bottom: 16px; }
+  .mini-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin-bottom: 24px; }
+  .analytics-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; }
+
+  /* ── Mini bar chart ── */
+  .mini-bar-wrap { display: flex; align-items: flex-end; gap: 6px; height: 60px; padding: 0 4px; }
+  .mini-bar-col { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+  .mini-bar-rect { width: 100%; border-radius: 4px; opacity: 0.85; transition: height 0.4s ease; }
+  .mini-bar-label { font-size: 9px; }
+
+  /* ── Progress bar ── */
+  .prog-row { margin-bottom: 12px; }
+  .prog-row-sm { margin-bottom: 10px; }
+  .prog-header { display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 4px; }
+  .prog-track { border-radius: 99px; }
+  .prog-fill { height: 100%; border-radius: 99px; transition: width 0.4s ease; }
+
+  /* ── Insight rows ── */
+  .insight-row { display: flex; justify-content: space-between; align-items: center; }
+  .insight-row + .insight-row { margin-top: 10px; }
+  .insight-label { font-size: 12px; }
+  .insight-val { font-size: 15px; font-weight: 700; }
+
+  /* ── Attention row ── */
+  .attn-row { display: flex; justify-content: space-between; padding: 8px 0; border-bottom-width: 1px; border-bottom-style: solid; font-size: 13px; }
+
+  /* ── Modal ── */
+  #modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.55); display: none; align-items: center; justify-content: center; z-index: 1000; backdrop-filter: blur(4px); }
+  #modal-overlay.open { display: flex; }
+  #modal-box { border-radius: 16px; padding: 28px; width: 100%; max-width: 460px; max-height: 90vh; overflow: auto; border-width: 1px; border-style: solid; }
+  .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+  .modal-title { font-size: 17px; font-weight: 700; }
+  .modal-close { background: none; border: none; cursor: pointer; padding: 2px; display: flex; align-items: center; }
+  #parse-banner { border-radius: 8px; padding: 10px 14px; margin-bottom: 16px; font-size: 12px; color: #10b981; display: none; }
+  .form-group { margin-bottom: 14px; }
+  .form-label { display: block; font-size: 12px; font-weight: 500; margin-bottom: 5px; }
+  .form-input { width: 100%; padding: 9px 12px; border-radius: 8px; border-width: 1px; border-style: solid; font-size: 13px; outline: none; font-family: 'DM Sans', sans-serif; }
+  .form-row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 14px; }
+  .status-pick { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+  .status-pick-btn { padding: 5px 12px; border-radius: 20px; font-size: 12px; font-weight: 500; cursor: pointer; border-width: 1px; border-style: solid; font-family: 'DM Sans', sans-serif; }
+  .btn-add-final { width: 100%; padding: 11px; background: #3b82f6; color: #fff; border: none; border-radius: 9px; font-size: 14px; font-weight: 600; cursor: pointer; font-family: 'DM Sans', sans-serif; margin-top: 20px; }
+
+  /* ── View toggle ── */
+  .view-toggle { display: flex; gap: 6px; }
+  .view-btn { padding: 6px 10px; border-radius: 7px; border-width: 1px; border-style: solid; cursor: pointer; background: transparent; display: flex; align-items: center; }
+
+  /* ── Page header ── */
+  .page-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 20px; }
+  .page-title { font-size: 22px; font-weight: 700; letter-spacing: -0.5px; }
+  .page-sub { font-size: 13px; margin-top: 2px; }
+
+  /* ── Empty state ── */
+  .empty-state { text-align: center; padding: 60px 0; }
+  .empty-state svg { margin: 0 auto 12px; display: block; }
+  .empty-state p { font-size: 14px; }
+
+  /* ── Streak ── */
+  #streak-box { border-radius: 10px; padding: 10px 12px; margin-bottom: 8px; border-width: 1px; border-style: solid; display: none; }
+  .streak-row { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; }
+  .streak-sub { font-size: 11px; margin-top: 2px; }
+
+  /* ── Responsive ── */
+  @media (max-width: 700px) {
+    #sidebar { width: 180px; }
+    .cards-grid.card-mode { grid-template-columns: 1fr; }
+    .form-row2 { grid-template-columns: 1fr; }
+    #smart-wrap { max-width: 220px; }
+  }
+  @media (max-width: 500px) {
+    #sidebar { display: none; }
+    #sidebar.mobile-open { display: flex; position: fixed; left: 0; top: 0; bottom: 0; z-index: 500; width: 220px; }
+  }
+</style>
+</head>
+<body>
+
+<div id="app">
+
+  <!-- SIDEBAR -->
+  <div id="sidebar">
+    <div class="logo">
+      <div class="logo-icon">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M20 7H4a2 2 0 00-2 2v10a2 2 0 002 2h16a2 2 0 002-2V9a2 2 0 00-2-2z"/>
+          <path d="M16 7V5a2 2 0 00-2-2h-4a2 2 0 00-2 2v2"/>
+        </svg>
+      </div>
+      <span class="logo-text">JobTrack</span>
+    </div>
+
+    <button class="nav-btn" data-page="dashboard" onclick="setPage('dashboard')">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z"/></svg>
+      Dashboard
+    </button>
+    <button class="nav-btn" data-page="applications" onclick="setPage('applications')">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 7H4a2 2 0 00-2 2v10a2 2 0 002 2h16a2 2 0 002-2V9a2 2 0 00-2-2z"/><path d="M16 7V5a2 2 0 00-2-2h-4a2 2 0 00-2 2v2"/></svg>
+      Applications
+    </button>
+    <button class="nav-btn" data-page="analytics" onclick="setPage('analytics')">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 20V10"/><path d="M12 20V4"/><path d="M6 20v-6"/></svg>
+      Analytics
+    </button>
+
+    <div style="flex:1"></div>
+
+    <div id="streak-box">
+      <div class="streak-row">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#f97316" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s-8-4.5-8-11.8A8 8 0 0112 2a8 8 0 018 8.2c0 7.3-8 11.8-8 11.8z"/></svg>
+        <span id="streak-text" style="color:#f97316"></span>
+      </div>
+      <div class="streak-sub" id="streak-sub">Keep applying!</div>
+    </div>
+
+    <button class="nav-btn" id="theme-btn" onclick="toggleTheme()" style="border-width:1px;border-style:solid;">
+      <svg id="theme-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"></svg>
+      <span id="theme-label"></span>
+    </button>
+  </div>
+
+  <!-- MAIN -->
+  <div id="main">
+
+    <!-- TOPBAR -->
+    <div id="topbar">
+      <button onclick="toggleSidebar()" style="background:none;border:none;cursor:pointer;padding:4px;display:flex;align-items:center;" id="sidebar-toggle">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h13"/><path d="M8 12h13"/><path d="M8 18h13"/><path d="M3 6h.01"/><path d="M3 12h.01"/><path d="M3 18h.01"/></svg>
+      </button>
+
+      <div id="smart-wrap">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#f59e0b" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="margin-left:12px;flex-shrink:0"><path d="M12 2l2.4 7.4H22l-6.2 4.5 2.4 7.4L12 17l-6.2 4.3 2.4-7.4L2 9.4h7.6z"/></svg>
+        <input id="smart-input" type="text" placeholder='Quick add: "Google, SDE Intern, LinkedIn"' oninput="onSmartInput()" onkeydown="if(event.key==='Enter') handleSmartParse()" />
+        <button id="smart-add-btn" onclick="handleSmartParse()">Add</button>
+      </div>
+
+      <div class="topbar-spacer"></div>
+
+      <button class="btn-primary" onclick="openModal()">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
+        Add Job
+      </button>
+      <button class="btn-outline" id="export-btn" onclick="exportCSV()">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><path d="M7 10l5 5 5-5"/><path d="M12 15V3"/></svg>
+        Export
+      </button>
+    </div>
+
+    <!-- CONTENT -->
+    <div id="content">
+
+      <!-- DASHBOARD -->
+      <div id="page-dashboard" class="page active" style="max-width:900px">
+        <div style="margin-bottom:24px">
+          <h1 class="page-title">Dashboard</h1>
+          <p class="page-sub" id="dash-sub">Overview of your job search</p>
+        </div>
+        <div class="stat-grid" id="stat-grid"></div>
+        <div class="mini-grid">
+          <div class="section-card" id="chart-card">
+            <div class="stat-label" id="chart-label-head">THIS WEEK</div>
+            <div class="mini-bar-wrap" id="mini-bar"></div>
+            <div style="margin-top:8px;font-size:12px" id="week-count"></div>
+          </div>
+          <div class="section-card">
+            <div class="stat-label">INSIGHTS</div>
+            <div class="insight-row"><span class="insight-label" id="rej-label">Rejection rate</span><span class="insight-val" id="rej-rate" style="color:#ef4444"></span></div>
+            <div class="insight-row" style="margin-top:10px"><span class="insight-label" id="resp-label">Response rate</span><span class="insight-val" id="resp-rate" style="color:#10b981"></span></div>
+          </div>
+          <div class="section-card">
+            <div class="stat-label">FOLLOW-UPS NEEDED</div>
+            <div id="followup-list"></div>
+          </div>
+        </div>
+        <div>
+          <div style="font-size:13px;font-weight:600;margin-bottom:12px;text-transform:uppercase;letter-spacing:0.8px" id="recent-label">Recent</div>
+          <div style="display:flex;flex-direction:column;gap:10px" id="recent-cards"></div>
+        </div>
+      </div>
+
+      <!-- APPLICATIONS -->
+      <div id="page-applications" class="page" style="max-width:960px">
+        <div class="page-header">
+          <div>
+            <h1 class="page-title">Applications</h1>
+            <p class="page-sub" id="apps-count"></p>
+          </div>
+          <div class="view-toggle">
+            <button class="view-btn" id="view-card-btn" onclick="setViewMode('card')" title="Card view">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3h7v7H3z"/><path d="M14 3h7v7h-7z"/><path d="M14 14h7v7h-7z"/><path d="M3 14h7v7H3z"/></svg>
+            </button>
+            <button class="view-btn" id="view-list-btn" onclick="setViewMode('list')" title="List view">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h13"/><path d="M8 12h13"/><path d="M8 18h13"/><path d="M3 6h.01"/><path d="M3 12h.01"/><path d="M3 18h.01"/></svg>
+            </button>
+          </div>
+        </div>
+        <div class="filter-bar">
+          <div class="search-wrap" id="search-wrap">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0"/></svg>
+            <input class="search-input" id="search-input" placeholder="Search company or role..." oninput="renderAll()" />
+          </div>
+          <select class="filter-select" id="filter-status" onchange="renderAll()">
+            <option value="All">All Status</option>
+            <option>Applied</option><option>No Response</option><option>Rejected</option><option>Interview</option><option>Selected</option>
+          </select>
+          <select class="filter-select" id="filter-platform" onchange="renderAll()">
+            <option value="All">All Platforms</option>
+            <option>LinkedIn</option><option>Naukri</option><option>Internshala</option><option>Wellfound</option>
+            <option>Indeed</option><option>Glassdoor</option><option>Company Website</option><option>Referral</option><option>Other</option>
+          </select>
+        </div>
+        <div id="apps-grid" class="cards-grid card-mode"></div>
+      </div>
+
+      <!-- ANALYTICS -->
+      <div id="page-analytics" class="page" style="max-width:800px">
+        <div style="margin-bottom:24px">
+          <h1 class="page-title">Analytics</h1>
+          <p class="page-sub">Patterns in your job search</p>
+        </div>
+        <div class="analytics-grid">
+          <div class="section-card">
+            <div class="section-title">Status Breakdown</div>
+            <div id="analytics-status"></div>
+          </div>
+          <div class="section-card">
+            <div class="section-title">By Platform</div>
+            <div id="analytics-platform"></div>
+          </div>
+          <div class="section-card">
+            <div class="section-title">Attention Needed</div>
+            <div id="analytics-attention"></div>
+          </div>
+          <div class="section-card">
+            <div class="section-title">Weekly Summary</div>
+            <div id="analytics-summary"></div>
+          </div>
+        </div>
+      </div>
+
+    </div><!-- /content -->
+  </div><!-- /main -->
+</div><!-- /app -->
+
+<!-- MODAL -->
+<div id="modal-overlay" onclick="if(event.target===this)closeModal()">
+  <div id="modal-box">
+    <div class="modal-header">
+      <span class="modal-title">Add Application</span>
+      <button class="modal-close" onclick="closeModal()">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6L6 18"/><path d="M6 6l12 12"/></svg>
+      </button>
+    </div>
+    <div id="parse-banner"></div>
+    <div class="form-group">
+      <label class="form-label">Company *</label>
+      <input class="form-input" id="f-company" type="text" placeholder="e.g. Google" />
+    </div>
+    <div class="form-group">
+      <label class="form-label">Role</label>
+      <input class="form-input" id="f-role" type="text" placeholder="e.g. SDE Intern" />
+    </div>
+    <div class="form-group">
+      <label class="form-label">Job Link</label>
+      <input class="form-input" id="f-link" type="url" placeholder="https://..." />
+    </div>
+    <div class="form-group">
+      <label class="form-label">Notes</label>
+      <input class="form-input" id="f-notes" type="text" placeholder="Optional notes" />
+    </div>
+    <div class="form-row2">
+      <div>
+        <label class="form-label">Platform</label>
+        <select class="form-input" id="f-platform">
+          <option>LinkedIn</option><option>Naukri</option><option>Internshala</option><option>Wellfound</option>
+          <option>Indeed</option><option>Glassdoor</option><option>Company Website</option><option>Referral</option><option>Other</option>
+        </select>
+      </div>
+      <div>
+        <label class="form-label">Date Applied</label>
+        <input class="form-input" id="f-date" type="date" />
+      </div>
+    </div>
+    <div>
+      <label class="form-label">Status</label>
+      <div class="status-pick" id="status-pick"></div>
+    </div>
+    <button class="btn-add-final" onclick="addApp()">Add Application</button>
+  </div>
+</div>
+
+<script>
+// ─────────────────────────────────────────────────────────────────────────────
+// CONSTANTS
+// ─────────────────────────────────────────────────────────────────────────────
+const STATUSES = {
+  "Applied":     { color:"#3b82f6" },
+  "No Response": { color:"#f59e0b" },
+  "Rejected":    { color:"#ef4444" },
+  "Interview":   { color:"#10b981" },
+  "Selected":    { color:"#8b5cf6" },
+};
+const STATUS_KEYS = Object.keys(STATUSES);
+const PLATFORMS = ["LinkedIn","Naukri","Internshala","Wellfound","Indeed","Glassdoor","Company Website","Referral","Other"];
+
+const SEED = [
+  { id:"a1", company:"Google",   role:"SDE Intern",       platform:"LinkedIn",   status:"No Response", dateApplied: daysAgo(18), link:"", notes:"" },
+  { id:"a2", company:"Amazon",   role:"Python Developer",  platform:"Naukri",     status:"Interview",   dateApplied: daysAgo(5),  link:"", notes:"Applied via referral" },
+  { id:"a3", company:"Flipkart", role:"ML Engineer",       platform:"Wellfound",  status:"Applied",     dateApplied: daysAgo(2),  link:"", notes:"" },
+  { id:"a4", company:"Razorpay", role:"Backend Engineer",  platform:"LinkedIn",   status:"Rejected",    dateApplied: daysAgo(10), link:"", notes:"" },
+  { id:"a5", company:"Meesho",   role:"GenAI Engineer",    platform:"Internshala",status:"Applied",     dateApplied: daysAgo(1),  link:"", notes:"" },
+];
+
+// ─────────────────────────────────────────────────────────────────────────────
+// STATE
+// ─────────────────────────────────────────────────────────────────────────────
+let dark = true;
+let page = "dashboard";
+let viewMode = "card";
+let formStatus = "Applied";
+let smartParsed = null;
+let apps = [];
+let sidebarOpen = true;
+
+function daysAgo(n) {
+  const d = new Date(); d.setDate(d.getDate() - n);
+  return d.toISOString().slice(0,10);
+}
+function daysSince(ds) {
+  return Math.floor((Date.now() - new Date(ds)) / 86400000);
+}
+function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2); }
+
+function loadApps() {
+  try { const s = localStorage.getItem("jat_apps"); apps = s ? JSON.parse(s) : SEED; }
+  catch { apps = SEED; }
+}
+function saveApps() {
+  try { localStorage.setItem("jat_apps", JSON.stringify(apps)); } catch {}
+}
+function toCSV() {
+  const h = ["Company","Role","Platform","Status","Date Applied","Days","Link","Notes"];
+  const rows = apps.map(a => [a.company,a.role,a.platform,a.status,a.dateApplied,daysSince(a.dateApplied),a.link||"",a.notes||""]);
+  return [h,...rows].map(r => r.map(c => `"${String(c).replace(/"/g,'""')}"`).join(",")).join("\n");
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// THEME
+// ─────────────────────────────────────────────────────────────────────────────
+const T = {
+  dark: {
+    bg:"#0f0f0f", surface:"#141414", sidebar:"#111", border:"#222",
+    text:"#e8e8e8", subtext:"#666", cardBg:"#1a1a1a", cardBorder:"#2a2a2a",
+    hoverBg:"#222", platformBg:"#2a2a2a", scrollThumb:"#333",
+    inputBg:"#1a1a1a", navActive:"#1f1f1f", streakBg:"#1a1a1a", streakBorder:"#2a2a2a",
+    progTrack:"#222", staleBg:"#3d1515", followBg:"#3d2e00", parseBg:"#1a2a1a", parseBorder:"#2a3a2a",
+  },
+  light: {
+    bg:"#f5f5f3", surface:"#fff", sidebar:"#fafaf9", border:"#e5e5e5",
+    text:"#1a1a1a", subtext:"#999", cardBg:"#fff", cardBorder:"#e8e8e8",
+    hoverBg:"#f9f9f9", platformBg:"#f0f0f0", scrollThumb:"#ddd",
+    inputBg:"#f5f5f3", navActive:"#f0f0f0", streakBg:"#fff8f0", streakBorder:"#fde8cc",
+    progTrack:"#f0f0f0", staleBg:"#fef2f2", followBg:"#fffbeb", parseBg:"#f0fdf4", parseBorder:"#bbf7d0",
+  }
+};
+
+function theme() { return dark ? T.dark : T.light; }
+
+function applyTheme() {
+  const t = theme();
+  const app = document.getElementById("app");
+  app.style.background = t.bg;
+  app.style.color = t.text;
+
+  const sidebar = document.getElementById("sidebar");
+  sidebar.style.background = t.sidebar;
+  sidebar.style.borderRight = `1px solid ${t.border}`;
+
+  document.getElementById("topbar").style.background = t.surface;
+  document.getElementById("topbar").style.borderBottom = `1px solid ${t.border}`;
+
+  const smartWrap = document.getElementById("smart-wrap");
+  smartWrap.style.background = t.inputBg;
+  smartWrap.style.borderColor = t.border;
+
+  const smartInput = document.getElementById("smart-input");
+  smartInput.style.color = t.text;
+
+  const themeBtn = document.getElementById("theme-btn");
+  themeBtn.style.borderColor = t.border;
+  themeBtn.style.color = t.subtext;
+
+  const exportBtn = document.getElementById("export-btn");
+  exportBtn.style.borderColor = t.border;
+  exportBtn.style.color = t.subtext;
+  exportBtn.style.background = "none";
+
+  const sidebarToggle = document.getElementById("sidebar-toggle");
+  sidebarToggle.style.color = t.subtext;
+
+  // Theme icon
+  const iconEl = document.getElementById("theme-icon");
+  const labelEl = document.getElementById("theme-label");
+  if (dark) {
+    iconEl.innerHTML = `<path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42M12 17a5 5 0 100-10 5 5 0 000 10z"/>`;
+    labelEl.textContent = "Light mode";
+  } else {
+    iconEl.innerHTML = `<path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"/>`;
+    labelEl.textContent = "Dark mode";
+  }
+
+  // Nav buttons
+  document.querySelectorAll(".nav-btn[data-page]").forEach(btn => {
+    const isActive = btn.dataset.page === page;
+    btn.style.background = isActive ? t.navActive : "transparent";
+    btn.style.color = isActive ? t.text : t.subtext;
+    btn.style.fontWeight = isActive ? "600" : "400";
+  });
+
+  // Logo text
+  document.querySelector(".logo-text").style.color = t.text;
+
+  // Section cards & stat cards
+  document.querySelectorAll(".section-card, .stat-card").forEach(el => {
+    el.style.background = t.surface;
+    el.style.borderColor = t.border;
+  });
+  document.querySelectorAll(".stat-label, .section-title").forEach(el => el.style.color = t.subtext);
+  document.querySelectorAll(".stat-value").forEach(el => {
+    if (!el.dataset.color) el.style.color = t.text;
+  });
+  document.querySelectorAll(".insight-label, .mini-bar-label, .page-sub, #recent-label").forEach(el => el.style.color = t.subtext);
+
+  // Streak box
+  const sb = document.getElementById("streak-box");
+  sb.style.background = t.streakBg;
+  sb.style.borderColor = t.streakBorder;
+  document.getElementById("streak-sub").style.color = t.subtext;
+
+  // Modal
+  const mb = document.getElementById("modal-box");
+  mb.style.background = t.surface;
+  mb.style.borderColor = t.border;
+  document.querySelector(".modal-title").style.color = t.text;
+  document.querySelector(".modal-close").style.color = t.subtext;
+  document.querySelectorAll(".form-label").forEach(el => el.style.color = t.subtext);
+  document.querySelectorAll(".form-input").forEach(el => {
+    el.style.background = t.inputBg;
+    el.style.borderColor = t.border;
+    el.style.color = t.text;
+  });
+
+  // Filter bar
+  document.getElementById("search-wrap").style.background = t.inputBg;
+  document.getElementById("search-wrap").style.borderColor = t.border;
+  document.getElementById("search-input").style.color = t.text;
+  document.querySelectorAll(".filter-select").forEach(el => {
+    el.style.background = t.inputBg;
+    el.style.borderColor = t.border;
+    el.style.color = t.text;
+  });
+
+  // View toggle buttons
+  document.querySelectorAll(".view-btn").forEach(btn => {
+    btn.style.borderColor = t.border;
+    btn.style.color = t.subtext;
+  });
+  const activeVB = document.getElementById(viewMode === "card" ? "view-card-btn" : "view-list-btn");
+  if (activeVB) { activeVB.style.background = dark ? "#222" : "#eee"; activeVB.style.color = t.text; }
+  const inactiveVB = document.getElementById(viewMode === "card" ? "view-list-btn" : "view-card-btn");
+  if (inactiveVB) { inactiveVB.style.background = "transparent"; inactiveVB.style.color = t.subtext; }
+
+  // Scrollbar color via style tag
+  let styleEl = document.getElementById("dynamic-style");
+  if (!styleEl) { styleEl = document.createElement("style"); styleEl.id = "dynamic-style"; document.head.appendChild(styleEl); }
+  styleEl.textContent = `::-webkit-scrollbar-thumb { background: ${t.scrollThumb}; }`;
+}
+
+function toggleTheme() {
+  dark = !dark;
+  applyTheme();
+  renderAll();
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// NAVIGATION
+// ─────────────────────────────────────────────────────────────────────────────
+function setPage(p) {
+  page = p;
+  document.querySelectorAll(".page").forEach(el => el.classList.remove("active"));
+  document.getElementById("page-" + p).classList.add("active");
+  applyTheme();
+  renderAll();
+}
+
+function toggleSidebar() {
+  sidebarOpen = !sidebarOpen;
+  const sb = document.getElementById("sidebar");
+  if (sidebarOpen) sb.classList.remove("hidden"); else sb.classList.add("hidden");
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// SMART PARSE
+// ─────────────────────────────────────────────────────────────────────────────
+function parseSmartInput(text) {
+  const t = text.trim();
+  const platformMatch = PLATFORMS.find(p => t.toLowerCase().includes(p.toLowerCase()));
+  const clean = platformMatch ? t.replace(new RegExp(platformMatch,"i"),"").trim() : t;
+  const parts = clean.split(/[,\s–\-]+/).filter(Boolean);
+  return { company: parts[0]||"", role: parts.slice(1).join(" ")||"", platform: platformMatch||"LinkedIn" };
+}
+
+function onSmartInput() {
+  const val = document.getElementById("smart-input").value;
+  document.getElementById("smart-add-btn").style.display = val.trim() ? "block" : "none";
+}
+
+function handleSmartParse() {
+  const val = document.getElementById("smart-input").value.trim();
+  if (!val) return;
+  smartParsed = parseSmartInput(val);
+  openModal(smartParsed);
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// MODAL
+// ─────────────────────────────────────────────────────────────────────────────
+function openModal(prefill) {
+  const t = theme();
+  document.getElementById("f-company").value = prefill ? prefill.company : "";
+  document.getElementById("f-role").value = prefill ? prefill.role : "";
+  document.getElementById("f-link").value = "";
+  document.getElementById("f-notes").value = "";
+  document.getElementById("f-platform").value = prefill ? prefill.platform : "LinkedIn";
+  document.getElementById("f-date").value = new Date().toISOString().slice(0,10);
+  formStatus = "Applied";
+
+  const banner = document.getElementById("parse-banner");
+  if (prefill) {
+    banner.style.display = "block";
+    banner.style.background = t.parseBg;
+    banner.style.border = `1px solid ${t.parseBorder}`;
+    banner.innerHTML = `✓ Auto-parsed: <strong>${prefill.company}</strong> · <strong>${prefill.role}</strong> · <strong>${prefill.platform}</strong>`;
+  } else {
+    banner.style.display = "none";
+    smartParsed = null;
+  }
+
+  renderStatusPick();
+  applyTheme();
+
+  // Apply modal input styles
+  document.querySelectorAll(".form-input").forEach(el => {
+    el.style.background = t.inputBg;
+    el.style.borderColor = t.border;
+    el.style.color = t.text;
+  });
+
+  document.getElementById("modal-overlay").classList.add("open");
+}
+
+function closeModal() {
+  document.getElementById("modal-overlay").classList.remove("open");
+  document.getElementById("smart-input").value = "";
+  document.getElementById("smart-add-btn").style.display = "none";
+  smartParsed = null;
+}
+
+function renderStatusPick() {
+  const t = theme();
+  const wrap = document.getElementById("status-pick");
+  wrap.innerHTML = STATUS_KEYS.map(s => {
+    const active = s === formStatus;
+    return `<button class="status-pick-btn" onclick="selectStatus('${s}')" style="
+      border-color:${active?"transparent":t.border};
+      background:${active?STATUSES[s].color:"transparent"};
+      color:${active?"#fff":t.subtext};
+    ">${s}</button>`;
+  }).join("");
+}
+
+function selectStatus(s) { formStatus = s; renderStatusPick(); }
+
+function addApp() {
+  const company = document.getElementById("f-company").value.trim();
+  if (!company) { alert("Company name is required."); return; }
+  const role = document.getElementById("f-role").value.trim();
+  const dup = apps.find(a => a.company.toLowerCase()===company.toLowerCase() && a.role.toLowerCase()===role.toLowerCase());
+  if (dup) { alert("⚠ Duplicate detected: This company + role already exists."); return; }
+  apps.push({
+    id: uid(), company, role,
+    platform: document.getElementById("f-platform").value,
+    dateApplied: document.getElementById("f-date").value,
+    link: document.getElementById("f-link").value.trim(),
+    notes: document.getElementById("f-notes").value.trim(),
+    status: formStatus,
+  });
+  saveApps();
+  closeModal();
+  renderAll();
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// STATUS UPDATE & DELETE
+// ─────────────────────────────────────────────────────────────────────────────
+function updateStatus(id, status) {
+  apps = apps.map(a => a.id===id ? {...a, status} : a);
+  saveApps(); renderAll();
+}
+function deleteApp(id) {
+  if (!confirm("Remove this application?")) return;
+  apps = apps.filter(a => a.id !== id);
+  saveApps(); renderAll();
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// BUILD CARD HTML
+// ─────────────────────────────────────────────────────────────────────────────
+function buildCard(app, compact=false) {
+  const t = theme();
+  const days = daysSince(app.dateApplied);
+  const stale = days > 15;
+  const followup = days > 7 && app.status === "Applied";
+  const daysColor = days>15 ? "#ef4444" : days>7 ? "#f59e0b" : t.subtext;
+  const daysText = days === 0 ? "Today" : `${days}d ago`;
+
+  const alertBadge = (stale || followup) ? `
+    <span class="card-alert" style="background:${stale?(dark?"#3d1515":"#fef2f2"):(dark?"#3d2e00":"#fffbeb")};color:${stale?"#ef4444":"#f59e0b"}">
+      ${stale ? "⚠ Stale" : "💬 Follow up"}
+    </span>` : "";
+
+  const linkHtml = app.link ? `
+    <a class="card-link" href="${app.link}" target="_blank" rel="noreferrer">
+      <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><path d="M15 3h6v6"/><path d="M10 14L21 3"/></svg>
+      Open JD
+    </a>` : "";
+
+  const notesHtml = app.notes ? `<div class="card-notes" style="color:${t.subtext}">${app.notes}</div>` : "";
+
+  const pillsHtml = STATUS_KEYS.map(s => {
+    const active = s === app.status;
+    return `<button class="status-pill" onclick="updateStatus('${app.id}','${s}')" style="
+      border-color:${active?"transparent":(dark?"#333":"#e0e0e0")};
+      background:${active?STATUSES[s].color:"transparent"};
+      color:${active?"#fff":t.subtext};
+    ">${s}</button>`;
+  }).join("");
+
+  return `
+    <div class="app-card ${compact?"compact":""}"
+      style="background:${t.cardBg};border-color:${t.cardBorder};"
+      onmouseenter="this.style.background='${t.hoverBg}';this.style.boxShadow='0 2px 12px rgba(0,0,0,${dark?0.3:0.06})'"
+      onmouseleave="this.style.background='${t.cardBg}';this.style.boxShadow='none'">
+      <div class="card-row1">
+        <span class="card-company" style="color:${t.text}">${app.company}</span>
+        <div class="card-row1-right">
+          <span class="card-days" style="color:${daysColor}">${daysText}</span>
+          <button class="trash-btn" style="color:${dark?"#555":"#ccc"}"
+            onmouseenter="this.style.color='#ef4444'" onmouseleave="this.style.color='${dark?"#555":"#ccc"}'"
+            onclick="deleteApp('${app.id}')">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M3 6h18"/><path d="M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a1 1 0 011-1h4a1 1 0 011 1v2"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+      <div class="card-role" style="color:${t.subtext}">${app.role}</div>
+      ${notesHtml}
+      ${linkHtml}
+      <div class="card-row3">
+        <span class="card-platform" style="background:${t.platformBg};color:${t.subtext}">${app.platform}</span>
+        ${alertBadge}
+        <div class="card-spacer"></div>
+        ${pillsHtml}
+      </div>
+    </div>`;
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// STATS CALC
+// ─────────────────────────────────────────────────────────────────────────────
+function calcStats() {
+  const total = apps.length;
+  const byStatus = {};
+  STATUS_KEYS.forEach(s => byStatus[s] = apps.filter(a => a.status===s).length);
+  const week = apps.filter(a => daysSince(a.dateApplied) <= 7).length;
+  const rejected = byStatus["Rejected"] || 0;
+  const interviews = (byStatus["Interview"]||0) + (byStatus["Selected"]||0);
+  const rejRate = total ? Math.round(rejected/total*100) : 0;
+  const respRate = total ? Math.round(interviews/total*100) : 0;
+  const avgDays = total ? Math.round(apps.reduce((acc,a)=>acc+daysSince(a.dateApplied),0)/total) : 0;
+  return { total, byStatus, week, rejRate, respRate, avgDays };
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// RENDER ALL
+// ─────────────────────────────────────────────────────────────────────────────
+function renderAll() {
+  const t = theme();
+  const stats = calcStats();
+
+  // ── STREAK ──────────────────────────────────────────────────────────────
+  const dates = new Set(apps.map(a => a.dateApplied));
+  let streak = 0, dd = new Date();
+  while (dates.has(dd.toISOString().slice(0,10))) { streak++; dd.setDate(dd.getDate()-1); }
+  const streakBox = document.getElementById("streak-box");
+  if (streak > 0) {
+    streakBox.style.display = "block";
+    document.getElementById("streak-text").textContent = `${streak} day streak`;
+  } else { streakBox.style.display = "none"; }
+
+  // ── DASHBOARD ────────────────────────────────────────────────────────────
+  if (page === "dashboard") {
+    // stat grid
+    const statDefs = [
+      { label:"Total",       val:stats.total,                      color:t.text },
+      { label:"Applied",     val:stats.byStatus["Applied"]||0,     color:"#3b82f6" },
+      { label:"No Response", val:stats.byStatus["No Response"]||0, color:"#f59e0b" },
+      { label:"Rejected",    val:stats.byStatus["Rejected"]||0,    color:"#ef4444" },
+      { label:"Interview",   val:stats.byStatus["Interview"]||0,   color:"#10b981" },
+    ];
+    document.getElementById("stat-grid").innerHTML = statDefs.map(s => `
+      <div class="stat-card" style="background:${t.surface};border-color:${t.border}">
+        <div class="stat-label" style="color:${t.subtext}">${s.label}</div>
+        <div class="stat-value" style="color:${s.color}">${s.val}</div>
+      </div>`).join("");
+
+    // Mini bar chart
+    const barData = [
+      { l:"Applied",  v:stats.byStatus["Applied"]||0,     color:"#3b82f6" },
+      { l:"No Resp",  v:stats.byStatus["No Response"]||0, color:"#f59e0b" },
+      { l:"Rejected", v:stats.byStatus["Rejected"]||0,    color:"#ef4444" },
+      { l:"Interview",v:stats.byStatus["Interview"]||0,   color:"#10b981" },
+    ];
+    const maxV = Math.max(...barData.map(d=>d.v), 1);
+    document.getElementById("mini-bar").innerHTML = barData.map(d => `
+      <div class="mini-bar-col">
+        <div class="mini-bar-rect" style="background:${d.color};height:${Math.max(4,(d.v/maxV)*50)}px"></div>
+        <span class="mini-bar-label" style="color:${t.subtext}">${d.l}</span>
+      </div>`).join("");
+
+    document.getElementById("week-count").style.color = t.subtext;
+    document.getElementById("week-count").textContent = `${stats.week} applications this week`;
+    document.getElementById("chart-card").style.background = t.surface;
+    document.getElementById("chart-card").style.borderColor = t.border;
+    document.getElementById("chart-label-head").style.color = t.subtext;
+
+    document.getElementById("rej-label").style.color = t.subtext;
+    document.getElementById("resp-label").style.color = t.subtext;
+    document.getElementById("rej-rate").textContent = `${stats.rejRate}%`;
+    document.getElementById("resp-rate").textContent = `${stats.respRate}%`;
+
+    // Follow-ups
+    const fu = apps.filter(a => daysSince(a.dateApplied)>7 && a.status==="Applied");
+    document.getElementById("followup-list").innerHTML = fu.length===0
+      ? `<div style="font-size:13px;color:${t.subtext}">All caught up 👍</div>`
+      : fu.slice(0,3).map(a => `<div style="font-size:12px;color:#f59e0b;margin-bottom:4px">💬 ${a.company} — ${daysSince(a.dateApplied)}d ago</div>`).join("");
+
+    document.getElementById("recent-label").style.color = t.subtext;
+    const recent = [...apps].sort((a,b)=>new Date(b.dateApplied)-new Date(a.dateApplied)).slice(0,4);
+    document.getElementById("recent-cards").innerHTML = recent.map(a => buildCard(a, true)).join("");
+  }
+
+  // ── APPLICATIONS ─────────────────────────────────────────────────────────
+  if (page === "applications") {
+    const q = (document.getElementById("search-input").value||"").toLowerCase();
+    const fs = document.getElementById("filter-status").value;
+    const fp = document.getElementById("filter-platform").value;
+    const filtered = [...apps].filter(a => {
+      if (q && !a.company.toLowerCase().includes(q) && !a.role.toLowerCase().includes(q)) return false;
+      if (fs !== "All" && a.status !== fs) return false;
+      if (fp !== "All" && a.platform !== fp) return false;
+      return true;
+    }).sort((a,b) => new Date(b.dateApplied)-new Date(a.dateApplied));
+
+    document.getElementById("apps-count").textContent = `${filtered.length} of ${apps.length} showing`;
+    document.getElementById("apps-count").style.color = t.subtext;
+
+    const grid = document.getElementById("apps-grid");
+    grid.className = `cards-grid ${viewMode==="card"?"card-mode":"list-mode"}`;
+    grid.innerHTML = filtered.length===0
+      ? `<div class="empty-state" style="color:${t.subtext}">
+          <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 7H4a2 2 0 00-2 2v10a2 2 0 002 2h16a2 2 0 002-2V9a2 2 0 00-2-2z"/><path d="M16 7V5a2 2 0 00-2-2h-4a2 2 0 00-2 2v2"/></svg>
+          <p>No applications found</p>
+        </div>`
+      : filtered.map(a => buildCard(a)).join("");
+
+    // View buttons
+    const cvb = document.getElementById("view-card-btn");
+    const lvb = document.getElementById("view-list-btn");
+    cvb.style.background = viewMode==="card" ? (dark?"#222":"#eee") : "transparent";
+    cvb.style.color = viewMode==="card" ? t.text : t.subtext;
+    lvb.style.background = viewMode==="list" ? (dark?"#222":"#eee") : "transparent";
+    lvb.style.color = viewMode==="list" ? t.text : t.subtext;
+  }
+
+  // ── ANALYTICS ────────────────────────────────────────────────────────────
+  if (page === "analytics") {
+    const stats2 = calcStats();
+
+    // Status breakdown
+    document.getElementById("analytics-status").innerHTML = STATUS_KEYS.map(s => {
+      const count = stats2.byStatus[s]||0;
+      const pct = stats2.total ? count/stats2.total : 0;
+      return `<div class="prog-row">
+        <div class="prog-header">
+          <span style="color:${t.text}">${s}</span>
+          <span style="color:${t.subtext}">${count} (${Math.round(pct*100)}%)</span>
+        </div>
+        <div class="prog-track" style="height:6px;background:${t.progTrack}">
+          <div class="prog-fill" style="background:${STATUSES[s].color};width:${Math.round(pct*100)}%"></div>
+        </div>
+      </div>`;
+    }).join("");
+
+    // Platform breakdown
+    const usedPlatforms = PLATFORMS.filter(p => apps.some(a=>a.platform===p));
+    document.getElementById("analytics-platform").innerHTML = usedPlatforms.length===0
+      ? `<div style="color:${t.subtext};font-size:13px">No data yet.</div>`
+      : usedPlatforms.map(p => {
+        const count = apps.filter(a=>a.platform===p).length;
+        const pct = stats2.total ? count/stats2.total : 0;
+        return `<div class="prog-row-sm">
+          <div class="prog-header">
+            <span style="color:${t.text}">${p}</span>
+            <span style="color:${t.subtext}">${count}</span>
+          </div>
+          <div class="prog-track" style="height:5px;background:${t.progTrack}">
+            <div class="prog-fill" style="background:#3b82f6;width:${Math.round(pct*100)}%"></div>
+          </div>
+        </div>`;
+      }).join("");
+
+    // Attention
+    const attn = apps.filter(a => daysSince(a.dateApplied)>7 && a.status==="Applied");
+    document.getElementById("analytics-attention").innerHTML = attn.length===0
+      ? `<div style="color:${t.subtext};font-size:13px">Nothing urgent right now.</div>`
+      : attn.map(a => `
+        <div class="attn-row" style="border-bottom-color:${t.border}">
+          <span style="color:${t.text}">${a.company}</span>
+          <span style="color:${daysSince(a.dateApplied)>15?"#ef4444":"#f59e0b"}">${daysSince(a.dateApplied)}d — ${daysSince(a.dateApplied)>15?"Stale":"Follow up"}</span>
+        </div>`).join("");
+
+    // Summary
+    document.getElementById("analytics-summary").innerHTML = [
+      { label:"Applied this week", val:stats2.week, color:t.text },
+      { label:"Rejection rate",    val:`${stats2.rejRate}%`, color:"#ef4444" },
+      { label:"Response rate",     val:`${stats2.respRate}%`, color:"#10b981" },
+      { label:"Avg days per app",  val:stats2.total?`${stats2.avgDays}d`:"—", color:t.text },
+    ].map(r => `
+      <div class="insight-row" style="margin-bottom:10px">
+        <span class="insight-label" style="color:${t.subtext}">${r.label}</span>
+        <span class="insight-val" style="color:${r.color}">${r.val}</span>
+      </div>`).join("");
+  }
+
+  applyTheme();
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// VIEW MODE
+// ─────────────────────────────────────────────────────────────────────────────
+function setViewMode(v) { viewMode = v; renderAll(); }
+
+// ─────────────────────────────────────────────────────────────────────────────
+// EXPORT CSV
+// ─────────────────────────────────────────────────────────────────────────────
+function exportCSV() {
+  const blob = new Blob([toCSV()], { type:"text/csv" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "job_applications.csv";
+  a.click();
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// INIT
+// ─────────────────────────────────────────────────────────────────────────────
+loadApps();
+document.getElementById("f-date").value = new Date().toISOString().slice(0,10);
+renderAll();
+applyTheme();
+</script>
+</body>
+</html>
